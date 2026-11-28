@@ -4,7 +4,7 @@ local UserInputService: any = game:GetService("UserInputService")
 local TweenService: any     = game:GetService("TweenService")
 local HttpService: any      = game:GetService("HttpService")
 local Workspace: any        = game:GetService("Workspace")
-local Ghost: {[string]:any} = {Name="Ghost",Version="2.4.22"}
+local Ghost: {[string]:any} = {Name="Ghost",Version="2.4.23"}
 Ghost.Marks=setmetatable({},{__mode="k"})
 function Ghost.Mark(object: any, key: string, value: any)
 if not object then return end
@@ -364,10 +364,38 @@ local ok, f = pcall(function() return Enum.Font[name] end)
 if ok and f then return f end
 return fallback
 end
+local FontFaces = nil
+do
+local ok, face = pcall(function() return FontFace.new("BuilderSans") end)
+if ok and face then
+local function make(weight, legacy)
+local built
+local okWeight = pcall(function()
+built = FontFace.new("BuilderSans", Enum.FontWeight[weight], Enum.FontStyle.Normal)
+end)
+if not okWeight or not built then built = face end
+return built, legacy
+end
+FontFaces = {
+Regular = make("Regular", Enum.Font.Gotham),
+Medium = make("Medium", Enum.Font.GothamMedium),
+Bold = make("Bold", Enum.Font.GothamBold),
+}
+end
+end
+local function ApplyFont(object, weight)
+local entry = FontFaces and FontFaces[weight or "Regular"]
+if entry then
+local applied = pcall(function() object.FontFace = entry end)
+if applied then return end
+end
+local legacy = (entry and entry.legacyValue) or nil
+pcall(function() object.Font = legacy or (weight == "Bold" and Enum.Font.GothamBold) or (weight == "Medium" and Enum.Font.GothamMedium) or Enum.Font.Gotham end)
+end
 local Themes: {[string]:any} = {}
 local function Palette(display,background,sidebar,element,elementHi,accent,accent2,text,subText,stroke,header,asset)
 return {Display=display,Background=Color3.fromRGB(unpack(background)),Sidebar=Color3.fromRGB(unpack(sidebar)),Element=Color3.fromRGB(unpack(element)),ElementHi=Color3.fromRGB(unpack(elementHi)),Accent=Color3.fromRGB(unpack(accent)),Accent2=Color3.fromRGB(unpack(accent2)),Text=Color3.fromRGB(unpack(text)),SubText=Color3.fromRGB(unpack(subText)),Stroke=Color3.fromRGB(unpack(stroke)),HeaderEnd=Color3.fromRGB(unpack(header)),
-Fonts={Regular=Enum.Font.Gotham,Medium=Enum.Font.GothamMedium,Bold=Enum.Font.GothamBold},Radius=1,Title="Ghost",Hint="Right Shift — Show / hide",BackgroundAsset=asset,
+Fonts={Regular="Regular",Medium="Medium",Bold="Bold"},Radius=1,Title="Ghost",Hint="Right Shift — Show / hide",BackgroundAsset=asset,
 Icons={Aim="Aim",Silent="Silent",Visuals="Visuals",Chams="Chams",Extras="Extras",Player="Player",Misc="Misc"}}
 end
 Themes.Ghost=Palette("Spec Ghost",{12,15,21},{16,20,28},{22,27,36},{33,41,54},{188,211,242},{188,211,242},{239,242,251},{156,165,185},{55,66,82},{12,16,23},nil)
@@ -3170,6 +3198,11 @@ Corner(badge,math.floor(size*0.28))
 if Ghost.Art then Ghost.Art.Mount(badge,"Logo",nil,1,0) end
 return badge
 end
+GhostFace = {
+Regular = (FontFaces and FontFaces.Regular) or Enum.Font.Gotham,
+Medium = (FontFaces and FontFaces.Medium) or Enum.Font.GothamMedium,
+Bold = (FontFaces and FontFaces.Bold) or Enum.Font.GothamBold,
+}
 local ScreenGui: any = Instance.new("ScreenGui")
 ScreenGui.Name = "GhostGUI"
 ScreenGui.ResetOnSpawn = false
@@ -3948,7 +3981,7 @@ AnchorPoint = Vector2.new(0.5, 0),
 BackgroundColor3 = Theme.Background,
 BackgroundTransparency = 0.25,
 Size = UDim2.fromOffset(190, 18),
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 TextColor3 = Theme.Text,
 TextSize = 11,
 Text = "",
@@ -4006,7 +4039,7 @@ local TitleLabel = New("TextLabel", {
 BackgroundTransparency = 1,
 Position = UDim2.fromOffset(18, 0),
 Size = UDim2.new(0, 300, 1, 0),
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 Text = "Ghost",
 TextColor3 = Color3.new(1, 1, 1),
 TextSize = 17,
@@ -4024,7 +4057,7 @@ local HintLabel = New("TextLabel", {
 BackgroundTransparency = 1,
 Position = UDim2.new(1, -230, 0, 0),
 Size = UDim2.new(0, 215, 1, 0),
-Font = Enum.Font.Gotham,
+FontFace = GhostFace.Regular,
 LocKey = "Right Shift — скрыть/показать",
 TextColor3 = Theme.SubText,
 TextSize = 11,
@@ -4076,7 +4109,7 @@ New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10), 
 do
 local menuToggle=New("TextButton", {
 Name="NavigationToggle",BackgroundTransparency = 1, Size = UDim2.new(1,0,0,32), LayoutOrder = -100,
-Text = "", Font = Enum.Font.GothamBold, TextSize = 10,
+Text = "", FontFace = GhostFace.Bold, TextSize = 10,
 TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left,
 }, Sidebar)
 local menuIcon=Icons.Make(menuToggle,"Menu",20,Theme.SubText)
@@ -4301,7 +4334,7 @@ local btn = New("TextButton", {
 Size = UDim2.new(1, 0, 0, 34),
 BackgroundColor3 = Theme.Sidebar,
 AutoButtonColor = false,
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 Text = "",
 TextColor3 = Theme.SubText,
 TextSize = 13,
@@ -4338,12 +4371,12 @@ Size = UDim2.new(1,0,0,64), BackgroundTransparency = 1, LayoutOrder = -100,
 }, page)
 local pageHeading = New("TextLabel", {
 BackgroundTransparency = 1, Position = UDim2.fromOffset(0,4), Size = UDim2.new(1,0,0,30),
-Text = TabName(name), Font = Enum.Font.GothamBold, TextSize = 24,
+Text = TabName(name), FontFace = GhostFace.Bold, TextSize = 24,
 TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
 }, banner)
 local pageDescription = New("TextLabel", {
 BackgroundTransparency = 1, Position = UDim2.fromOffset(0,38), Size = UDim2.new(1,0,0,24),
-Text = Nav.Description(name), Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true,
+Text = Nav.Description(name), FontFace = GhostFace.Regular, TextSize = 11, TextWrapped = true,
 TextColor3 = Theme.SubText, TextXAlignment = Enum.TextXAlignment.Left,
 }, banner)
 Tabs[name] = { Button = btn, Page = page, Heading = pageHeading, Description = pageDescription, Banner = banner, Icon = tabIcon, Caption = caption, Marker = marker }
@@ -4381,7 +4414,7 @@ PaddingLeft = UDim.new(0,10), PaddingRight = UDim.new(0,10),
 },group)
 New("TextLabel", {
 Size = UDim2.new(1,0,0,30), BackgroundTransparency = 1,
-Font = Enum.Font.GothamBold, LocKey = text, TextSize = 12,
+FontFace = GhostFace.Bold, LocKey = text, TextSize = 12,
 TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
 },group)
 SectionParents[page] = group
@@ -4400,7 +4433,7 @@ New("TextLabel", {
 BackgroundTransparency = 1,
 Position = UDim2.fromOffset(12, 0),
 Size = UDim2.new(1, -112, 1, 0),
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 LocKey = text,
 TextColor3 = Theme.Text,
 TextSize = 13,
@@ -4453,7 +4486,7 @@ BackgroundTransparency = 1,
 Position = UDim2.fromOffset(12, 3),
 Size = UDim2.new(1, -112, 0, 30),
 TextWrapped = true,
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 LocKey = text,
 TextColor3 = Theme.Text,
 TextSize = 13,
@@ -4464,7 +4497,7 @@ ClearTextOnFocus = false,
 BackgroundTransparency = 1,
 Position = UDim2.new(1, -100, 0, 8),
 Size = UDim2.fromOffset(88, 18),
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 TextColor3 = Theme.Accent,
 TextSize = 13,
 TextXAlignment = Enum.TextXAlignment.Right,
@@ -4656,7 +4689,7 @@ New("TextLabel", {
 BackgroundTransparency = 1,
 Position = UDim2.fromOffset(12, 0),
 Size = UDim2.new(1, -130, 1, 0),
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 LocKey = text,
 TextColor3 = Theme.Text,
 TextSize = 13,
@@ -4678,7 +4711,7 @@ Position = UDim2.new(1, -54, 0.5, 0),
 Size = UDim2.fromOffset(38, 18),
 BackgroundColor3 = tbl[rainbowKey] and Theme.Accent or Theme.Stroke,
 AutoButtonColor = false,
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 Text = "RGB",
 TextColor3 = Color3.new(1, 1, 1),
 TextSize = 10,
@@ -4787,12 +4820,12 @@ local row = New("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = The
 Corner(row, 8)
 New("TextLabel", {
 BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -156, 1, 0),
-Font = Enum.Font.GothamMedium, LocKey = text, TextColor3 = Theme.Text, TextSize = 13,
+FontFace = GhostFace.Medium, LocKey = text, TextColor3 = Theme.Text, TextSize = 13,
 TextXAlignment = Enum.TextXAlignment.Left,
 }, row)
 local btn = New("TextButton", {
 AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(132, 24),
-BackgroundColor3 = Theme.Stroke, AutoButtonColor = false, Font = Enum.Font.GothamBold,
+BackgroundColor3 = Theme.Stroke, AutoButtonColor = false, FontFace = GhostFace.Bold,
 TextColor3 = Theme.Text, TextSize = 11, Text = "",
 }, row)
 Corner(btn, 6)
@@ -4839,7 +4872,7 @@ end
 local function Button(page: any, text: string, color: any, callback: ()->()): any
 local b = New("TextButton", {
 Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = color or Theme.Accent,
-Font = Enum.Font.GothamBold, LocKey = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextWrapped = true,
+FontFace = GhostFace.Bold, LocKey = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextWrapped = true,
 }, page)
 Corner(b, 8)
 Connect(b.Activated, callback)
@@ -5266,7 +5299,7 @@ Button(SilentPage,"Copy shot routing and muzzle details",Theme.ElementHi,functio
 HookStatusLabel = New("TextLabel", {
 Size = UDim2.new(1, 0, 0, 30),
 BackgroundColor3 = Theme.Element,
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 LocKey = "  Хуки: проверка…",
 TextColor3 = Theme.SubText,
 TextSize = 12,
@@ -5368,13 +5401,13 @@ end)
 local communityRow = New("Frame",{Size = UDim2.new(1,0,0,72),BackgroundTransparency = 1},MiscPage)
 New("TextLabel",{
 Position = UDim2.fromOffset(12,0),Size = UDim2.new(1,-24,0,24),BackgroundTransparency = 1,
-Text = "Discord community invite",Font = Enum.Font.GothamMedium,TextSize = 12,
+Text = "Discord community invite",FontFace = GhostFace.Medium,TextSize = 12,
 TextColor3 = Theme.Text,TextXAlignment = Enum.TextXAlignment.Left,
 },communityRow)
 local communityInput = New("TextBox",{
 Position = UDim2.fromOffset(12,30),Size = UDim2.new(1,-24,0,34),BackgroundColor3 = Theme.ElementHi,BorderSizePixel = 0,
 Text = Settings.UI.Discord,PlaceholderText = "Community invite: https://discord.gg/...",ClearTextOnFocus = false,
-Font = Enum.Font.Gotham,TextSize = 11,TextColor3 = Theme.Text,PlaceholderColor3 = Theme.SubText,
+FontFace = GhostFace.Regular,TextSize = 11,TextColor3 = Theme.Text,PlaceholderColor3 = Theme.SubText,
 },communityRow)
 Corner(communityInput,6)
 Connect(communityInput.FocusLost,function()
@@ -5415,7 +5448,7 @@ local t = Themes[name]
 local btn = New("TextButton", {
 BackgroundColor3 = Theme.Element,
 AutoButtonColor = false,
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 Text = "",
 LayoutOrder = i,
 }, grid)
@@ -5431,7 +5464,7 @@ New("TextLabel", {
 BackgroundTransparency = 1,
 Position = UDim2.new(0,12,1,-31),
 Size = UDim2.new(1,-60,0,24),ZIndex=3,
-Font = Enum.Font.GothamMedium,
+FontFace = GhostFace.Medium,
 Text = t.Display,
 TextColor3 = Theme.Text,
 TextSize = 12,
@@ -5466,7 +5499,7 @@ Section(MiscPage, "Меню")
 local infoLabel = New("TextLabel", {
 Size = UDim2.new(1, 0, 0, 50),
 BackgroundColor3 = Theme.Element,
-Font = Enum.Font.Gotham,
+FontFace = GhostFace.Regular,
 LocKey = "  Right Shift — открыть / закрыть меню\n  Заголовок можно перетаскивать мышью",
 TextColor3 = Theme.SubText,
 TextSize = 12,
@@ -5478,7 +5511,7 @@ New("TextLabel",{Size=UDim2.new(1,0,0,38),BackgroundTransparency=1,Text="Setting
 local cfgBtn = New("TextButton", {
 Size = UDim2.new(1, 0, 0, 38),
 BackgroundColor3 = Theme.Accent,
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 LocKey = CanFS and "Сохранить конфиг" or "Конфиг недоступен (нет writefile)",
 TextColor3 = Color3.new(1, 1, 1),
 TextSize = 13,
@@ -5496,7 +5529,7 @@ local unloadBtn = New("TextButton", {
 Size = UDim2.new(1, 0, 0, 38),
 BackgroundColor3 = Color3.fromRGB(190, 55, 75),
 AutoButtonColor = true,
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 LocKey = "Выгрузить скрипт",
 TextColor3 = Color3.new(1, 1, 1),
 TextSize = 13,
@@ -5541,12 +5574,12 @@ Corner(box,10)
 Stroke(box,Theme.Stroke,1,0)
 New("TextLabel",{
 Position = UDim2.fromOffset(14,9),Size = UDim2.new(1,-28,0,20),BackgroundTransparency = 1,
-Text = title,Font = Enum.Font.GothamBold,TextSize = 13,TextColor3 = Theme.Text,
+Text = title,FontFace = GhostFace.Bold,TextSize = 13,TextColor3 = Theme.Text,
 TextXAlignment = Enum.TextXAlignment.Left,ZIndex = 701,
 },box)
 New("TextLabel",{
 Position = UDim2.fromOffset(14,32),Size = UDim2.new(1,-28,0,34),BackgroundTransparency = 1,
-Text = message,Font = Enum.Font.Gotham,TextSize = 11,TextColor3 = Theme.SubText,
+Text = message,FontFace = GhostFace.Regular,TextSize = 11,TextColor3 = Theme.SubText,
 TextWrapped = true,TextXAlignment = Enum.TextXAlignment.Left,ZIndex = 701,
 },box)
 table.insert(Nav.Toasts,box)
@@ -5649,7 +5682,7 @@ if Nav.MenuMotion then Nav.MenuMotion.SnapLayout(true) end
 end
 Nav.Tooltip = New("TextLabel",{
 Size = UDim2.fromOffset(270,54),BackgroundColor3 = Theme.ElementHi,BorderSizePixel = 0,
-Text = "",Font = Enum.Font.Gotham,TextSize = 11,TextColor3 = Theme.Text,TextWrapped = true,
+Text = "",FontFace = GhostFace.Regular,TextSize = 11,TextColor3 = Theme.Text,TextWrapped = true,
 Visible = false,ZIndex = 800,
 },ScreenGui)
 Corner(Nav.Tooltip,8)
@@ -5710,7 +5743,7 @@ if header then
 New("UIPadding",{PaddingRight = UDim.new(0,26)},header)
 local toggle = New("TextButton",{
 Name = "Collapse",Position = UDim2.new(1,-24,0,0),Size = UDim2.fromOffset(24,24),
-BackgroundTransparency = 1,Text = "",Font = Enum.Font.GothamBold,TextSize = 17,TextColor3 = Theme.SubText,
+BackgroundTransparency = 1,Text = "",FontFace = GhostFace.Bold,TextSize = 17,TextColor3 = Theme.SubText,
 },header)
 Icons.Section(toggle,true)
 Connect(toggle.Activated,function()
@@ -5731,7 +5764,7 @@ end)
 if entry.Row:GetAttribute("ToggleState") ~= nil then
 local stateText = New("TextLabel",{
 Position = UDim2.new(1,-88,0,0),Size = UDim2.new(0,32,1,0),BackgroundTransparency = 1,
-Font = Enum.Font.GothamBold,TextSize = 9,TextColor3 = Theme.SubText,
+FontFace = GhostFace.Bold,TextSize = 9,TextColor3 = Theme.SubText,
 Text = entry.Row:GetAttribute("ToggleState") and "ON" or "OFF",
 },entry.Row)
 Connect(entry.Row:GetAttributeChangedSignal("ToggleState"),function()
@@ -5753,7 +5786,7 @@ end
 function Nav.Label(parent,text,pos,size,fontSize,color)
 return New("TextLabel",{
 Position = pos, Size = size, BackgroundTransparency = 1, Text = text,
-Font = Enum.Font.GothamMedium, TextSize = fontSize or 12, TextColor3 = color or Theme.Text,
+FontFace = GhostFace.Medium, TextSize = fontSize or 12, TextColor3 = color or Theme.Text,
 TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 },parent)
 end
@@ -6150,7 +6183,7 @@ C.Root=root; C.ScanButton=scan; C.RestoreButton=restore
 local filter = New("TextBox",{
 Position = UDim2.fromOffset(0,44),Size = UDim2.new(1,0,0,34),BackgroundColor3 = Theme.ElementHi,
 BorderSizePixel = 0,Text = "",PlaceholderText = "Filter assets by name, type or folder...",ClearTextOnFocus = false,
-Font = Enum.Font.Gotham,TextSize = 11,TextColor3 = Theme.Text,PlaceholderColor3 = Theme.SubText,
+FontFace = GhostFace.Regular,TextSize = 11,TextColor3 = Theme.Text,PlaceholderColor3 = Theme.SubText,
 },root)
 Corner(filter,8)
 local list = New("ScrollingFrame",{
@@ -6177,7 +6210,7 @@ local detail = Nav.Label(viewer,"Models preview here. Compatible avatar items ca
 detail.TextWrapped = true; detail.TextTruncate=Enum.TextTruncate.None
 local apply = New("TextButton",{
 Position = UDim2.fromOffset(12,286),Size = UDim2.new(1,-24,0,30),BackgroundColor3 = Theme.ElementHi,
-BorderSizePixel = 0,Text = "Select an item",Font = Enum.Font.GothamBold,TextSize = 11,TextColor3 = Theme.SubText,
+BorderSizePixel = 0,Text = "Select an item",FontFace = GhostFace.Bold,TextSize = 11,TextColor3 = Theme.SubText,
 },viewer)
 Corner(apply,6)
 apply.Parent=root
@@ -6204,7 +6237,7 @@ Connect(status.Activated,C.CopyMatchingDetails)
 local matchInfo=New("TextButton",{Text="Copy match details",Size=UDim2.fromOffset(134,20),BackgroundColor3=Theme.ElementHi,BorderSizePixel=0,Font=Enum.Font.GothamMedium,TextSize=10,TextColor3=Theme.Text},root)
 Corner(matchInfo,4); C.MatchInfoButton=matchInfo; Connect(matchInfo.Activated,C.CopyMatchingDetails)
 local function action(text,x,callback)
-local b = New("TextButton",{Position = UDim2.new(x,0,0,426),Size = UDim2.new(0.5,-5,0,28),BackgroundColor3 = Theme.ElementHi,BorderSizePixel = 0,Text = text,Font = Enum.Font.GothamMedium,TextSize = 11,TextColor3 = Theme.Text},root)
+local b = New("TextButton",{Position = UDim2.new(x,0,0,426),Size = UDim2.new(0.5,-5,0,28),BackgroundColor3 = Theme.ElementHi,BorderSizePixel = 0,Text = text,FontFace = GhostFace.Medium,TextSize = 11,TextColor3 = Theme.Text},root)
 Corner(b,6); Connect(b.Activated,callback); return b
 end
 local previousButton=action("Previous",0,function() if C.PageNumber>1 then C.PageNumber-=1; C.Render() end end)
@@ -10370,7 +10403,7 @@ if not w then
 w = ClassifyFont(d.Font)
 d:SetAttribute("FW", w)
 end
-d.Font = new.Fonts[w]
+ApplyFont(d, new.Fonts[w])
 end
 if d:IsA("ScrollingFrame") then
 d.ScrollBarImageColor3 = mc(d.ScrollBarImageColor3)
@@ -11079,7 +11112,7 @@ end
 Nav.Opener = New("TextButton",{Name="GhostOpener",NoMotion=true,
 Position = UDim2.fromOffset(14,14), Size = UDim2.fromOffset(110,34),
 BackgroundColor3 = Theme.Sidebar, TextColor3 = Theme.Accent,
-BorderSizePixel = 0, Text = "Ghost  /  Open", Font = Enum.Font.GothamBold,
+BorderSizePixel = 0, Text = "Ghost  /  Open", FontFace = GhostFace.Bold,
 TextSize = 11, Visible = false, ZIndex = 100,
 },ScreenGui)
 Corner(Nav.Opener,8)
@@ -11097,7 +11130,7 @@ Size = UDim2.fromOffset(236, 30),
 AutomaticSize = Enum.AutomaticSize.None,
 BackgroundColor3 = Theme.Background,
 BackgroundTransparency = 0.12,
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 TextSize = 11,
 TextColor3 = Theme.Text,
 Text = "Ghost",
@@ -11112,7 +11145,7 @@ Nav.Tip(Nav.Hud.Watermark,"Drag to move the FPS and ping widget.")
 Nav.Hide = New("TextButton",{
 Position = UDim2.new(1,-38,0,12), Size = UDim2.fromOffset(26,28),
 BackgroundColor3 = Theme.Element, TextColor3 = Theme.SubText,
-BorderSizePixel = 0, Text = "", Font = Enum.Font.GothamBold, TextSize = 18,
+BorderSizePixel = 0, Text = "", FontFace = GhostFace.Bold, TextSize = 18,
 },Header)
 Corner(Nav.Hide,6)
 Nav.Hide.Text=""
@@ -11122,7 +11155,7 @@ HintLabel.Size = UDim2.fromOffset(178,52)
 Connect(Nav.Hide.Activated,function() SetMenu(false) end)
 Nav.Close = New("TextButton",{
 Position = UDim2.new(1,-38,0,12),Size = UDim2.fromOffset(26,28),BackgroundColor3 = Theme.Element,
-BorderSizePixel = 0,Text = "",TextColor3 = Theme.SubText,Font = Enum.Font.Gotham,TextSize = 19,
+BorderSizePixel = 0,Text = "",TextColor3 = Theme.SubText,FontFace = GhostFace.Regular,TextSize = 19,
 },Header)
 Corner(Nav.Close,6)
 Nav.Close.Text=""
@@ -11142,7 +11175,7 @@ Nav.Label(card,"Unload Ghost?",UDim2.fromOffset(20,20),UDim2.new(1,-40,0,24),18)
 local note = Nav.Label(card,"This closes the menu and restores changes made by the script.",UDim2.fromOffset(20,54),UDim2.new(1,-40,0,42),12,Theme.SubText)
 note.TextWrapped = true; note.ZIndex = 902
 for i,caption in ipairs({"Cancel","Unload"}) do
-local b = New("TextButton",{Position = UDim2.fromOffset(20+(i-1)*154,118),Size = UDim2.fromOffset(146,32),BackgroundColor3 = i == 1 and Theme.ElementHi or Color3.fromRGB(145,49,66),BorderSizePixel = 0,Text = caption,Font = Enum.Font.GothamBold,TextSize = 12,TextColor3 = Theme.Text,ZIndex = 902},card)
+local b = New("TextButton",{Position = UDim2.fromOffset(20+(i-1)*154,118),Size = UDim2.fromOffset(146,32),BackgroundColor3 = i == 1 and Theme.ElementHi or Color3.fromRGB(145,49,66),BorderSizePixel = 0,Text = caption,FontFace = GhostFace.Bold,TextSize = 12,TextColor3 = Theme.Text,ZIndex = 902},card)
 Corner(b,6);b.BackgroundTransparency=.12
 Icons.Action(b,i==1 and "Close" or "Power",Theme.Text)
 b.Activated:Connect(function() overlay:Destroy(); if i == 2 and Nav.Unload then Nav.Unload() end end)
@@ -11520,7 +11553,7 @@ local function MakeText(parent)
 return New("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.fromOffset(220, 14),
-Font = Enum.Font.GothamBold,
+FontFace = GhostFace.Bold,
 Text = "",
 TextSize = 13,
 TextColor3 = WHITE,
