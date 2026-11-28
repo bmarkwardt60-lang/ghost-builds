@@ -4,7 +4,7 @@ local UserInputService: any = game:GetService("UserInputService")
 local TweenService: any     = game:GetService("TweenService")
 local HttpService: any      = game:GetService("HttpService")
 local Workspace: any        = game:GetService("Workspace")
-local Ghost: {[string]:any} = {Name="Ghost",Version="2.4.23"}
+local Ghost: {[string]:any} = {Name="Ghost",Version="2.4.24"}
 Ghost.Marks=setmetatable({},{__mode="k"})
 function Ghost.Mark(object: any, key: string, value: any)
 if not object then return end
@@ -6078,6 +6078,151 @@ return "GHOST HOOD RIVALS LOCAL SKIN REPORT v1\nVersion="..Ghost.Version.."; act
 end
 if H.IsGame() then local saved=H.Read();H.ResumePending=saved and saved.Enabled==true or false end
 end
+do
+local U=Ghost.InventoryUnlock
+local G={Active=false,Modules={},Kind=nil,Ids=nil}
+U.GuildWars=G
+U.Adapters.GuildWars={Name="Guild Wars",UniverseId=10773075885,PlaceId=85144937817055,Coverage="Attachments + weapon camos"}
+local Containers={"Modules","Shared","Game","GameData","Cosmetics","Data"}
+local CatalogNames={"AttachmentCases","ModCatalog","Attachments","CaseData","AttachmentsData","WeaponMods","Catalog","Catalogue","ModsData"}
+local SkinNames={"SkinsData","SkinData","Skins","CosmeticsData","CosmeticData"}
+local Predicates={"Unlocked","IsUnlocked","Owned","IsOwned","HasSkin","Owns"}
+function G.IsGame()
+return game.GameId==10773075885 or game.PlaceId==85144937817055
+end
+function G.Module(name)
+if G.Modules[name]~=nil then return G.Modules[name] or nil end
+local storage=game:GetService("ReplicatedStorage")
+local found
+local function look(parent)
+if found or not parent then return end
+local module=parent:FindFirstChild(name,true)
+if module and module:IsA("ModuleScript") then found=module end
+end
+look(storage)
+for _,container in ipairs(Containers) do look(storage:FindFirstChild(container)) end
+if not found then G.Modules[name]=false;return nil end
+local loaded,loader=Ghost.Inspect.API("getloadedmodules"),Ghost.Inspect.API("require")
+if type(loaded)~="function" or type(loader)~="function" then G.Modules[name]=false;return nil end
+local ok,list=pcall(loaded)
+if not ok or type(list)~="table" or not table.find(list,found) then G.Modules[name]=false;return nil end
+local success,value=pcall(loader,found)
+if success and type(value)=="table" then G.Modules[name]=value;return value end
+G.Modules[name]=false
+return nil
+end
+local function classify(data)
+if type(data)~="table" then return nil,nil end
+if type(data.TIER)=="table" and type(data.Unlocked)=="function" then return data,"gate" end
+if type(data.Skins)=="table" and (type(data.Skins.General)=="table" or type(data.ApplySkin)=="function") then return data,"skins" end
+return nil,nil
+end
+function G.Find()
+if G.Data then return G.Data,G.Kind end
+for _,name in ipairs(CatalogNames) do
+local data,kind=classify(G.Module(name))
+if data then G.Data,G.Kind,G.SourceName=data,kind,name;return data,kind end
+end
+for _,name in ipairs(SkinNames) do
+local data,kind=classify(G.Module(name))
+if data then G.Data,G.Kind,G.SourceName=data,kind,name;return data,kind end
+end
+return nil,nil
+end
+function G.Collect(data,kind)
+local ids,seen={},{}
+local function take(id)
+if type(id)=="string" and #id>0 and #id<=160 and not seen[id] then seen[id]=true;table.insert(ids,id) end
+end
+if kind=="gate" then
+for id in pairs(data.TIER) do take(id) end
+else
+local source=type(data.Skins.General)=="table" and data.Skins.General or data.Skins
+for id in pairs(source) do take(id) end
+end
+table.sort(ids)
+return ids
+end
+local function wrapField(data,field,ids)
+if type(data[field])~="function" then return false end
+local original=data[field];local set={}
+for _,id in ipairs(ids) do set[id]=true end
+data[field]=function(...)
+local count=select("#",...)
+local id=count>=2 and select(2,...) or select(1,...)
+if type(id)=="string" and set[id] then return true end
+return original(...)
+end
+return true,original
+end
+function G.Wraps() return G.Wrapped or {} end
+function G.Start()
+if G.Active then U.Status("Guild Wars · unlock all is already active. Restore first to undo it.");return true end
+local data,kind=G.Find()
+if not data then
+U.Status("Guild Wars · catalog not loaded yet. Open the weapon/attachment shop once, then press Unlock all again.")
+return false
+end
+local ids=G.Collect(data,kind)
+if #ids==0 then U.Status("Guild Wars · the catalog loaded but exposed no cosmetic ids; adapter needs updating.");return false end
+G.Ids=ids;G.Wrapped={};G.UsedUrbanWrap=false
+local wrapped=false
+if kind=="gate" and U.Wrap(data,ids) then wrapped=true;G.UsedUrbanWrap=true end
+for _,field in ipairs(Predicates) do
+if type(data[field])=="function" and not (G.UsedUrbanWrap and field=="Unlocked") then
+local ok,original=wrapField(data,field,ids)
+if ok then G.Wrapped[#G.Wrapped+1]={data=data,field=field,original=original};wrapped=true end
+end
+end
+if not wrapped and kind=="skins" and type(data.ApplySkin)=="function" then
+wrapped=true;G.AppliesLocally=true
+end
+if not wrapped then U.Status("Guild Wars · the catalog exposes no ownership check or local apply this adapter can use.");return false end
+G.Active=true;U.Active=true
+U.Status("Guild Wars · unlocked "..#ids.." cosmetic options ("..kind.." catalog: "..tostring(G.SourceName).."). "..
+(G.AppliesLocally and "Choices apply locally through the game's own skin function." or "The game's own ownership check is answered locally.")..
+" Weapons, ammo and server ownership are unchanged.")
+return true
+end
+function G.Stop()
+local wasActive=G.Active
+for _,record in ipairs(G.Wrapped or {}) do
+pcall(function() record.data[record.field]=record.original end)
+end
+G.Wrapped={};G.Active=false;U.Active=false;G.AppliesLocally=false
+if G.UsedUrbanWrap and U.Unwrap then pcall(U.Unwrap) end
+G.UsedUrbanWrap=false
+if wasActive then U.Status("Guild Wars · local unlocks restored. Nothing was saved to the server.") end
+end
+function G.Report()
+local data,kind=G.Find()
+local lines={"GHOST GUILD WARS ADAPTER REPORT v1","Version="..tostring(Ghost.Version).."; guessing disallowed: this lists what the client actually exposes.","PlaceId="..tostring(game.PlaceId).."; GameId="..tostring(game.GameId)}
+table.insert(lines,"Adapter="..(G.IsGame() and "matched (place/universe)" or "not this place"))
+if data then
+table.insert(lines,"Catalog="..tostring(G.SourceName).." ("..tostring(kind).."); ids="..#G.Collect(data,kind))
+else
+table.insert(lines,"Catalog=not found. Tried: "..table.concat(CatalogNames,", ").."; "..table.concat(SkinNames,", "))
+end
+local found={}
+for _,name in ipairs(CatalogNames) do if G.Modules[name] then table.insert(found,name) end end
+for _,name in ipairs(SkinNames) do if G.Modules[name] then table.insert(found,name) end end
+table.insert(lines,found[1] and ("Loaded modules: "..table.concat(found,", ")) or "Loaded modules: none of the known names are loaded yet (open the shop first).")
+table.insert(lines,"Active="..tostring(G.Active).."; wrapped checks="..#(G.Wrapped or {}))
+return table.concat(lines,"\n")
+end
+local resolve,apply,stop,pump,report=U.Resolve,U.Apply,U.Stop,U.Pump,U.SourceReport
+U.Resolve=function() if G.IsGame() and (U.Selection=="Auto" or U.Selection=="GuildWars") then return U.Adapters.GuildWars end;return resolve() end
+U.Apply=function() if U.Resolve()==U.Adapters.GuildWars then return G.Start() end;return apply() end
+U.Stop=function() if G.Active then G.Stop();return end;return stop() end
+U.Pump=function()
+if G.Active and not G.Data then G.Find() end
+return pump()
+end
+U.SourceReport=function()
+if not G.IsGame() then return report() end
+return report().."\n"..G.Report()
+end
+end
 function Ghost.ModelBounds(model)
 local low,high
 for _,part in ipairs(model:GetDescendants()) do
@@ -6134,7 +6279,7 @@ local page = Nav.CosmeticPage
 Tabs.Cosmetics.Banner.Visible=true
 Section(page,Ghost.BlockSpin.IsGame() and "Owned-item cosmetics" or "Game cosmetics")
 local U=Ghost.InventoryUnlock
-Selector(page,"Game adapter",{{Label="Auto detect (recommended)",Value="Auto"},{Label="Urban Reload",Value="UrbanReload"},{Label="Outside",Value="Outside"},{Label="Block Spin",Value="BlockSpin"},{Label="Hood Rivals",Value="HoodRivals"}},1,function(value)
+Selector(page,"Game adapter",{{Label="Auto detect (recommended)",Value="Auto"},{Label="Urban Reload",Value="UrbanReload"},{Label="Outside",Value="Outside"},{Label="Block Spin",Value="BlockSpin"},{Label="Hood Rivals",Value="HoodRivals"},{Label="Guild Wars",Value="GuildWars"}},1,function(value)
 if U.Active then U.Stop() end
 U.Selection=value
 U.Status(U.Resolve() and (U.Resolve().Name.." detected · "..U.Resolve().Coverage..".") or "This place has no native inventory adapter yet.")
